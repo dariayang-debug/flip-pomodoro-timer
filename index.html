@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>翻轉式番茄鐘計時器</title>
+    <meta name="description" content="一個美麗的翻轉式番茄鐘計時器，具有機械翻轉時鐘風格的動畫效果">
+    <meta name="keywords" content="番茄鐘,計時器,翻轉時鐘,專注時間">
+    <meta name="author" content="Flip Pomodoro Timer">
+    
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://yourusername.github.io/flip-pomodoro-timer/">
+    <meta property="og:title" content="翻轉式番茄鐘計時器">
+    <meta property="og:description" content="一個美麗的翻轉式番茄鐘計時器，具有機械翻轉時鐘風格的動畫效果">
+    <meta property="og:image" content="https://yourusername.github.io/flip-pomodoro-timer/preview.png">
+
+    <!-- Twitter -->
+    <meta property="twitter:card" content="summary_large_image">
+    <meta property="twitter:url" content="https://yourusername.github.io/flip-pomodoro-timer/">
+    <meta property="twitter:title" content="翻轉式番茄鐘計時器">
+    <meta property="twitter:description" content="一個美麗的翻轉式番茄鐘計時器，具有機械翻轉時鐘風格的動畫效果">
+    <meta property="twitter:image" content="https://yourusername.github.io/flip-pomodoro-timer/preview.png">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/framer-motion@10.16.4/dist/framer-motion.js"></script>
+    <style>
+        @layer base {
+            html, body {
+                height: 100%;
+                margin: 0;
+                padding: 0;
+                font-family: 'JetBrains Mono', 'Courier New', monospace;
+                overflow: hidden;
+            }
+        }
+        
+        @layer components {
+            .flip-digit {
+                perspective: 400px;
+                transform-style: preserve-3d;
+            }
+            
+            .flip-digit-inner {
+                position: relative;
+                width: 100%;
+                height: 100%;
+                text-align: center;
+                transition: transform 0.6s;
+                transform-style: preserve-3d;
+            }
+            
+            .flip-digit.flipping .flip-digit-inner {
+                transform: rotateX(-90deg);
+            }
+            
+            .flip-digit-front,
+            .flip-digit-back {
+                position: absolute;
+                width: 100%;
+                height: 100%;
+                backface-visibility: hidden;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            }
+            
+            .flip-digit-back {
+                transform: rotateX(90deg);
+            }
+            
+            .glass-effect {
+                background: rgba(255, 255, 255, 0.1);
+                backdrop-filter: blur(10px);
+                border: 1px solid rgba(255, 255, 255, 0.2);
+            }
+            
+            .timer-shadow {
+                text-shadow: 
+                    0 0 10px rgba(255, 255, 255, 0.5),
+                    0 0 20px rgba(255, 255, 255, 0.3),
+                    0 0 30px rgba(255, 255, 255, 0.2);
+            }
+            
+            .slide-up {
+                animation: slideUp 0.3s ease-out;
+            }
+            
+            @keyframes slideUp {
+                from { transform: translateY(100%); }
+                to { transform: translateY(0); }
+            }
+            
+            .fade-in {
+                animation: fadeIn 0.3s ease-out;
+            }
+            
+            @keyframes fadeIn {
+                from { opacity: 0; }
+                to { opacity: 1; }
+            }
+            
+            .flip-animation {
+                animation: flip 0.6s ease-in-out;
+            }
+            
+            @keyframes flip {
+                0% { transform: rotateX(0deg); }
+                50% { transform: rotateX(90deg); }
+                100% { transform: rotateX(0deg); }
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="app" class="relative w-full h-full overflow-hidden">
+        <!-- Background will be set dynamically -->
+        
+        <!-- Audio element for notifications -->
+        <audio id="notificationAudio" preload="auto">
+            <source src="data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFApGn+DyvmwhBSuBzvLZiTYIG2m98OScTgwOUarm7blmGgU7k9n1unEiBC13yO/eizEIHWq+8+OWT" type="audio/wav" />
+        </audio>
+
+        <!-- Main Timer Display -->
+        <div class="absolute inset-0 flex flex-col items-center justify-center">
+            <!-- Status Text -->
+            <div id="statusText" class="text-white text-2xl md:text-3xl font-light mb-8 glass-effect px-6 py-3 rounded-full fade-in">
+                專注時間
+            </div>
+
+            <!-- Timer Display -->
+            <div id="timerDisplay" class="relative fade-in">
+                <div id="timerText" class="text-white text-8xl md:text-9xl lg:text-[12rem] font-bold timer-shadow font-mono">
+                    <span id="flipTimer">25:00</span>
+                </div>
+                
+                <!-- Progress Ring -->
+                <svg class="absolute inset-0 w-full h-full -rotate-90" viewBox="0 0 100 100">
+                    <circle
+                        cx="50"
+                        cy="50"
+                        r="45"
+                        fill="none"
+                        stroke="rgba(255, 255, 255, 0.1)"
+                        stroke-width="2"
+                    />
+                    <circle
+                        id="progressCircle"
+                        cx="50"
+                        cy="50"
+                        r="45"
+                        fill="none"
+                        stroke="rgba(255, 255, 255, 0.8)"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-dasharray="283"
+                        stroke-dashoffset="283"
+                    />
+                </svg>
+            </div>
+
+            <!-- Mode Buttons -->
+            <div id="modeButtons" class="flex gap-4 mt-8 mb-4 fade-in">
+                <button class="mode-btn active px-6 py-3 rounded-full font-medium transition-all duration-300 bg-white text-gray-900 shadow-lg" data-mode="pomodoro">
+                    🍅 <span class="ml-2 hidden sm:inline">25分</span>
+                </button>
+                <button class="mode-btn px-6 py-3 rounded-full font-medium transition-all duration-300 bg-white/20 text-white backdrop-blur-sm hover:bg-white/30" data-mode="shortBreak">
+                    ☕ <span class="ml-2 hidden sm:inline">5分</span>
+                </button>
+                <button class="mode-btn px-6 py-3 rounded-full font-medium transition-all duration-300 bg-white/20 text-white backdrop-blur-sm hover:bg-white/30" data-mode="longBreak">
+                    🌴 <span class="ml-2 hidden sm:inline">15分</span>
+                </button>
+            </div>
+
+            <!-- Timer Controls -->
+            <div id="timerControls" class="flex gap-4 mt-6 fade-in">
+                <button id="startBtn" class="px-8 py-4 rounded-full font-semibold text-lg transition-all duration-300 flex items-center gap-2 bg-green-500 hover:bg-green-600 text-white shadow-lg">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h1m4 0h1m-6 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    開始
+                </button>
+                <button id="resetBtn" class="px-8 py-4 rounded-full font-semibold text-lg bg-white/20 backdrop-blur-sm text-white hover:bg-white/30 transition-all duration-300 flex items-center gap-2">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    重置
+                </button>
+            </div>
+        </div>
+
+        <!-- Settings Button -->
+        <button id="settingsBtn" class="absolute top-6 right-6 p-3 bg-white/20 backdrop-blur-sm rounded-full text-white hover:bg-white/30 transition-all duration-300 fade-in">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+        </button>
+
+        <!-- Settings Panel -->
+        <div id="settingsPanel" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-end justify-center hidden">
+            <div class="w-full max-w-md bg-white/95 backdrop-blur-md rounded-t-3xl p-6 shadow-2xl slide-up">
+                <!-- Handle -->
+                <div class="w-12 h-1 bg-gray-300 rounded-full mx-auto mb-6"></div>
+                
+                <h2 class="text-2xl font-bold text-gray-800 mb-6">設定</h2>
+                
+                <!-- Timer Durations -->
+                <div class="space-y-6">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            工作時間 (分鐘)
+                        </label>
+                        <input id="workDuration" type="number" min="1" max="120" value="25" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            短休息時間 (分鐘)
+                        </label>
+                        <input id="breakDuration" type="number" min="1" max="60" value="5" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            長休息時間 (分鐘)
+                        </label>
+                        <input id="longBreakDuration" type="number" min="1" max="120" value="15" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                    </div>
+                    
+                    <!-- Background Selector -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            背景圖片
+                        </label>
+                        <div id="backgroundSelector" class="grid grid-cols-3 gap-3">
+                            <!-- Backgrounds will be added dynamically -->
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Close Button -->
+                <button id="closeSettings" class="w-full mt-8 px-6 py-3 bg-gray-800 text-white rounded-lg font-medium hover:bg-gray-700 transition-colors duration-200">
+                    完成
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // App state
+        let timeLeft = 25 * 60; // 25 minutes in seconds
+        let totalTime = 25 * 60;
+        let isRunning = false;
+        let currentMode = 'pomodoro';
+        let timer = null;
+        let currentBackground = 0;
+        
+        const backgrounds = [
+            'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?ixlib=rb-4.0.3&auto=format&fit=crop&w=2070&q=80',
+            'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?ixlib=rb-4.0.3&auto=format&fit=crop&w=2073&q=80',
+            'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?ixlib=rb-4.0.3&auto=format&fit=crop&w=2071&q=80',
+            'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?ixlib=rb-4.0.3&auto=format&fit=crop&w=2070&q=80',
+            'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?ixlib=rb-4.0.3&auto=format&fit=crop&w=2070&q=80',
+        ];
+
+        const modes = {
+            pomodoro: { name: '專注時間' },
+            shortBreak: { name: '短休息' },
+            longBreak: { name: '長休息' }
+        };
+
+        // Initialize the app
+        function init() {
+            setBackground(0);
+            setupBackgroundSelector();
+            setupEventListeners();
+            updateDisplay();
+        }
+
+        // Set background image
+        function setBackground(index) {
+            const app = document.getElementById('app');
+            app.style.backgroundImage = `url(${backgrounds[index]})`;
+            app.style.backgroundSize = 'cover';
+            app.style.backgroundPosition = 'center';
+            app.style.backgroundRepeat = 'no-repeat';
+            currentBackground = index;
+        }
+
+        // Setup background selector
+        function setupBackgroundSelector() {
+            const selector = document.getElementById('backgroundSelector');
+            backgrounds.forEach((bg, index) => {
+                const div = document.createElement('div');
+                div.className = `relative aspect-video rounded-lg overflow-hidden cursor-pointer border-2 transition-all duration-200 ${
+                    index === currentBackground ? 'border-blue-500 shadow-lg' : 'border-gray-300 hover:border-gray-400'
+                }`;
+                div.onclick = () => {
+                    setBackground(index);
+                    updateBackgroundSelector();
+                };
+                
+                div.innerHTML = `
+                    <img src="${bg}" alt="Background ${index + 1}" class="w-full h-full object-cover">
+                    ${index === currentBackground ? '<div class="absolute inset-0 bg-blue-500/20 flex items-center justify-center"><svg class="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"></path></svg></div>' : ''}
+                `;
+                
+                selector.appendChild(div);
+            });
+        }
+
+        // Update background selector
+        function updateBackgroundSelector() {
+            const selector = document.getElementById('backgroundSelector');
+            const children = selector.children;
+            for (let i = 0; i < children.length; i++) {
+                const child = children[i];
+                if (i === currentBackground) {
+                    child.className = 'relative aspect-video rounded-lg overflow-hidden cursor-pointer border-2 transition-all duration-200 border-blue-500 shadow-lg';
+                    child.innerHTML = `
+                        <img src="${backgrounds[i]}" alt="Background ${i + 1}" class="w-full h-full object-cover">
+                        <div class="absolute inset-0 bg-blue-500/20 flex items-center justify-center"><svg class="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"></path></svg></div>
+                    `;
+                } else {
+                    child.className = 'relative aspect-video rounded-lg overflow-hidden cursor-pointer border-2 transition-all duration-200 border-gray-300 hover:border-gray-400';
+                    child.innerHTML = `<img src="${backgrounds[i]}" alt="Background ${i + 1}" class="w-full h-full object-cover">`;
+                }
+            }
+        }
+
+        // Setup event listeners
+        function setupEventListeners() {
+            // Start/Pause button
+            document.getElementById('startBtn').addEventListener('click', toggleTimer);
+            
+            // Reset button
+            document.getElementById('resetBtn').addEventListener('click', resetTimer);
+            
+            // Mode buttons
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                btn.addEventListener('click', () => switchMode(btn.dataset.mode));
+            });
+            
+            // Settings button
+            document.getElementById('settingsBtn').addEventListener('click', openSettings);
+            
+            // Close settings
+            document.getElementById('closeSettings').addEventListener('click', closeSettings);
+            
+            // Settings panel backdrop
+            document.getElementById('settingsPanel').addEventListener('click', (e) => {
+                if (e.target.id === 'settingsPanel') closeSettings();
+            });
+            
+            // Duration inputs
+            document.getElementById('workDuration').addEventListener('change', updateDurations);
+            document.getElementById('breakDuration').addEventListener('change', updateDurations);
+            document.getElementById('longBreakDuration').addEventListener('change', updateDurations);
+        }
+
+        // Format time
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        // Update display
+        function updateDisplay() {
+            const timerText = document.getElementById('flipTimer');
+            const newTime = formatTime(timeLeft);
+            
+            if (timerText.textContent !== newTime) {
+                timerText.classList.add('flip-animation');
+                setTimeout(() => {
+                    timerText.textContent = newTime;
+                    timerText.classList.remove('flip-animation');
+                }, 300);
+            }
+            
+            // Update progress circle
+            const progress = ((totalTime - timeLeft) / totalTime) * 100;
+            const circle = document.getElementById('progressCircle');
+            circle.style.strokeDashoffset = 283 - (progress * 283) / 100;
+        }
+
+        // Toggle timer
+        function toggleTimer() {
+            if (isRunning) {
+                pauseTimer();
+            } else {
+                startTimer();
+            }
+        }
+
+        // Start timer
+        function startTimer() {
+            if (!isRunning) {
+                isRunning = true;
+                const startBtn = document.getElementById('startBtn');
+                startBtn.innerHTML = `
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    暫停
+                `;
+                startBtn.className = 'px-8 py-4 rounded-full font-semibold text-lg transition-all duration-300 flex items-center gap-2 bg-orange-500 hover:bg-orange-600 text-white shadow-lg';
+                
+                timer = setInterval(() => {
+                    timeLeft--;
+                    updateDisplay();
+                    
+                    if (timeLeft <= 0) {
+                        clearInterval(timer);
+                        isRunning = false;
+                        playNotificationSound();
+                        resetTimer();
+                    }
+                }, 1000);
+            }
+        }
+
+        // Pause timer
+        function pauseTimer() {
+            if (isRunning) {
+                clearInterval(timer);
+                isRunning = false;
+                const startBtn = document.getElementById('startBtn');
+                startBtn.innerHTML = `
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h1m4 0h1m-6 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    開始
+                `;
+                startBtn.className = 'px-8 py-4 rounded-full font-semibold text-lg transition-all duration-300 flex items-center gap-2 bg-green-500 hover:bg-green-600 text-white shadow-lg';
+            }
+        }
+
+        // Reset timer
+        function resetTimer() {
+            clearInterval(timer);
+            isRunning = false;
+            timeLeft = totalTime;
+            const startBtn = document.getElementById('startBtn');
+            startBtn.innerHTML = `
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h1m4 0h1m-6 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                開始
+            `;
+            startBtn.className = 'px-8 py-4 rounded-full font-semibold text-lg transition-all duration-300 flex items-center gap-2 bg-green-500 hover:bg-green-600 text-white shadow-lg';
+            updateDisplay();
+        }
+
+        // Switch mode
+        function switchMode(mode) {
+            currentMode = mode;
+            document.getElementById('statusText').textContent = modes[mode].name;
+            
+            // Update button states
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                btn.classList.remove('active', 'bg-white', 'text-gray-900', 'shadow-lg');
+                btn.classList.add('bg-white/20', 'text-white', 'backdrop-blur-sm', 'hover:bg-white/30');
+            });
+            
+            const activeBtn = document.querySelector(`[data-mode="${mode}"]`);
+            activeBtn.classList.add('active', 'bg-white', 'text-gray-900', 'shadow-lg');
+            activeBtn.classList.remove('bg-white/20', 'text-white', 'backdrop-blur-sm', 'hover:bg-white/30');
+            
+            // Update durations based on current settings
+            updateDurations();
+        }
+
+        // Update durations
+        function updateDurations() {
+            const workDuration = parseInt(document.getElementById('workDuration').value) || 25;
+            const breakDuration = parseInt(document.getElementById('breakDuration').value) || 5;
+            const longBreakDuration = parseInt(document.getElementById('longBreakDuration').value) || 15;
+            
+            // Update button labels
+            document.querySelector('[data-mode="pomodoro"] span').textContent = `${workDuration}分`;
+            document.querySelector('[data-mode="shortBreak"] span').textContent = `${breakDuration}分`;
+            document.querySelector('[data-mode="longBreak"] span').textContent = `${longBreakDuration}分`;
+            
+            // Update current timer if not running
+            if (!isRunning) {
+                if (currentMode === 'pomodoro') {
+                    timeLeft = workDuration * 60;
+                    totalTime = workDuration * 60;
+                } else if (currentMode === 'shortBreak') {
+                    timeLeft = breakDuration * 60;
+                    totalTime = breakDuration * 60;
+                } else if (currentMode === 'longBreak') {
+                    timeLeft = longBreakDuration * 60;
+                    totalTime = longBreakDuration * 60;
+                }
+                updateDisplay();
+            }
+        }
+
+        // Open settings
+        function openSettings() {
+            document.getElementById('settingsPanel').classList.remove('hidden');
+        }
+
+        // Close settings
+        function closeSettings() {
+            document.getElementById('settingsPanel').classList.add('hidden');
+        }
+
+        // Play notification sound
+        function playNotificationSound() {
+            const audio = document.getElementById('notificationAudio');
+            audio.play().catch(e => console.log('Audio play failed:', e));
+        }
+
+        // Initialize when page loads
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html> 
